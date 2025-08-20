@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Story City: A Narrative Review Quest</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/tone@14.9.11/build/Tone.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&family=Playfair+Display:wght@700&display=swap');
+
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #0d1117;
+            color: #e0e6f1;
+            overflow: hidden;
+        }
+        
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #scene-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background-size: cover;
+            background-position: center;
+            transition: background-image 1.5s ease-in-out;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .scene-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-size: cover;
+            background-position: center;
+            opacity: 0;
+            transition: opacity 1.5s ease-in-out;
+            z-index: 1;
+        }
+
+        .scene-bg.active {
+            opacity: 1;
+        }
+
+        #content-card {
+            position: relative;
+            z-index: 10;
+            background: rgba(13, 17, 23, 0.9);
+            border-radius: 1rem;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 48rem; /* max-w-3xl equivalent */
+            width: 90%;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        #footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 50;
+            background: rgba(13, 17, 23, 0.85);
+            backdrop-filter: blur(8px);
+            padding: 0.75rem 1.5rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            text-align: center;
+        }
+
+        .title-text {
+            font-family: 'Playfair Display', serif;
+        }
+        
+        .fade-in {
+            animation: fadeIn 1s ease-in-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+            transform: translate3d(0, 0, 0);
+            backface-visibility: hidden;
+            perspective: 1000px;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        .flash {
+            animation: flash 0.3s ease-in-out;
+        }
+
+        @keyframes flash {
+            0% { filter: brightness(1); }
+            50% { filter: brightness(2); }
+            100% { filter: brightness(1); }
+        }
+
+        .btn {
+            background-color: #1a202c;
+            border: 2px solid #3c4456;
+            color: #e0e6f1;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            transition: all 0.2s;
+            text-align: center;
+        }
+        .btn:hover {
+            background-color: #2d3748;
+            border-color: #4a5568;
+            transform: translateY(-2px);
+        }
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        .correct { background-color: #10B981 !important; }
+        .incorrect { background-color: #EF4444 !important; }
+        
+        /* Mini-game specific styles */
+        .dialogue-punctuation-container {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .dialogue-punctuation-container .punctuation-box {
+            display: inline-block;
+            background: #2d3748;
+            padding: 0.5rem;
+            border-radius: 0.375rem;
+            min-width: 2.5rem;
+            text-align: center;
+        }
+        .drag-item {
+            cursor: grab;
+            background: #4a5568;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.375rem;
+            margin-right: 0.5rem;
+        }
+        .drop-target {
+            min-width: 1.5rem;
+            height: 1.5rem;
+            border: 2px dashed #4a5568;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 0.25rem;
+        }
+        .dialogue-punctuator-area {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.25rem;
+        }
+        .dialogue-punctuator-area span {
+            display: inline-block;
+            white-space: pre-wrap;
+        }
+
+        /* Helper Modal */
+        #penny-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+            background: rgba(13, 17, 23, 0.95);
+            border: 2px solid #6366f1;
+            border-radius: 1rem;
+            padding: 1.5rem;
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.5);
+            width: 90%;
+            max-width: 28rem;
+            display: none;
+            flex-direction: column;
+            gap: 1rem;
+            animation: bounceIn 0.5s ease-out;
+        }
+
+        @keyframes bounceIn {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+
+        #penny-modal .speech-bubble {
+            background: #1a202c;
+            border-radius: 1rem;
+            padding: 1rem;
+            position: relative;
+        }
+
+        #penny-modal .speech-bubble::before {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 0;
+            border-style: solid;
+            border-width: 0 10px 10px 10px;
+            border-color: transparent transparent #1a202c transparent;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%) rotate(180deg);
+        }
+
+        /* Boss Battle */
+        #boss-battle-screen {
+            display: none;
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background: radial-gradient(circle at center, #2c0b3b, #0d1117);
+        }
+        .leviathan {
+            position: absolute;
+            top: 20%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            max-width: 400px;
+            height: 40%;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><filter id="f1"><feTurbulence type="fractalNoise" baseFrequency="0.01 0.05" numOctaves="3" result="noise"/><feColorMatrix in="noise" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/><feMorphology operator="dilate" radius="1" result="dilated"/><feComponentTransfer><feFuncA type="linear" slope="1.5"/></feComponentTransfer><feGaussianBlur stdDeviation="3"/><feFlood flood-color="%236a287e" flood-opacity="0.5"/><feComposite in2="SourceGraphic" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><path fill="%231a202c" filter="url(%23f1)" d="M50 10 C70 10 90 20 90 50 C90 80 70 90 50 90 C30 90 10 80 10 50 C10 20 30 10 50 10z"/></svg>') center no-repeat;
+            background-size: contain;
+            filter: drop-shadow(0 0 10px #6a287e);
+            opacity: 0.8;
+            z-index: 20;
+            animation: pulse 4s infinite cubic-bezier(0.4, 0, 0.6, 1);
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translateX(-50%) scale(1); filter: drop-shadow(0 0 10px #6a287e); }
+            50% { transform: translateX(-50%) scale(1.05); filter: drop-shadow(0 0 20px #8a419e); }
+        }
+
+        .health-bar-container {
+            width: 80%;
+            max-width: 500px;
+            height: 20px;
+            background-color: #333;
+            border: 2px solid #666;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .health-bar {
+            height: 100%;
+            transition: width 0.5s ease-in-out;
+        }
+
+        .alex-ink-bolt {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle, #6366f1, #3c4456);
+            border-radius: 50%;
+            z-index: 30;
+            animation: ink-bolt-shoot 0.8s ease-in-out forwards;
+        }
+        
+        @keyframes ink-bolt-shoot {
+            from {
+                left: 50%;
+                top: 80%;
+                transform: translate(-50%, -50%) scale(0.5);
+                opacity: 0.8;
+            }
+            to {
+                left: 50%;
+                top: 20%;
+                transform: translate(-50%, -50%) scale(1.5);
+                opacity: 0;
+            }
+        }
+        
+    </style>
+</head>
+<body class="bg-[#0d1117] text-[#e0e6f1]">
+
+    <div id="game-container" class="relative">
+
+        <div id="scene-bg-0" class="scene-bg active" style="background-image: linear-gradient(to top, #0f0c29, #302b63, #24243e);"></div>
+        <div id="scene-bg-1" class="scene-bg" style="background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="%232c3e50" d="M0 100L100 0V100z"/><path fill="%2334495e" d="M0 0L100 100V0z"/><path fill="%234b6584" d="M25 0L75 100H25z"/><path fill="%237b889b" d="M50 0L50 100L0 50z"/><path fill="%23c8d4e3" d="M50 0L50 100L100 50z"/></svg>') center/cover no-repeat;"></div>
+        <div id="scene-bg-2" class="scene-bg" style="background: linear-gradient(to bottom, #f3e5f5, #e1bee7); animation: pulse-light 4s infinite;"></div>
+        <div id="scene-bg-3" class="scene-bg" style="background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="%231b1d1f" d="M0 0H100V100H0z"/><path fill="%233e4245" d="M0 0H100
